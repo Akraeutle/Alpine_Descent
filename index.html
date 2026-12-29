@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#10283c">
+<title>Alpine Descent — Playable Prototype</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+*{box-sizing:border-box}body{margin:0;background:#0d2030;color:#f4f8fb;overflow:hidden}
+#app{height:100dvh;display:flex;flex-direction:column;padding:10px;gap:8px;max-width:1100px;margin:auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-shrink:0}
+.brand{font-size:clamp(17px,3vw,24px);font-weight:900;letter-spacing:.04em}.sub{font-size:10px;letter-spacing:.2em;color:#8fc6e5}
+button,select{font:inherit}button{border:1px solid #ffffff35;background:#203b50;color:white;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer}
+button.primary{background:#d9efff;color:#10283c;border-color:#d9efff}
+#stage{position:relative;flex:1;min-height:220px;overflow:hidden;border-radius:14px;background:#91b4cb;box-shadow:0 12px 40px #0005}
+canvas{width:100%;height:100%;display:block}
+.hud{position:absolute;top:10px;left:10px;display:flex;gap:6px;pointer-events:none;flex-wrap:wrap}
+.stat{background:#10283cce;border:1px solid #ffffff25;border-radius:8px;padding:6px 10px;min-width:70px}
+.stat small{display:block;font-size:9px;letter-spacing:.12em;color:#b6d0df}.stat b{font-size:18px;font-variant-numeric:tabular-nums}
+#pause{position:absolute;right:10px;top:10px}
+#condition{position:absolute;bottom:10px;left:10px;background:#10283ccc;border-radius:8px;padding:7px 10px;font-size:11px}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;padding:18px;background:linear-gradient(110deg,#0b2038dd,#0b203866)}
+.panel{width:min(440px,100%);text-align:center;background:#10283cdd;border:1px solid #ffffff30;border-radius:16px;padding:clamp(18px,4vw,30px);box-shadow:0 16px 50px #0005}
+.panel h1{font-size:clamp(35px,8vw,60px);line-height:.95;margin:8px 0 12px;letter-spacing:-.05em}
+.panel p{color:#c3d6e2;font-size:14px;line-height:1.5}
+.panel .primary{width:100%;margin-top:12px;font-size:16px}
+.hidden{display:none!important}
+#controls{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-shrink:0}
+.pad{display:flex;gap:7px}.pad button{min-width:53px;min-height:48px;font-size:17px;touch-action:none;user-select:none}
+.help{font-size:11px;color:#a9c0cf;text-align:center;line-height:1.5}
+#touchhint{font-size:10px;color:#90afc2}
+@media(orientation:portrait){#app{padding:7px;gap:6px}#stage{min-height:260px}#controls{gap:5px}.help{max-width:130px}.pad button{min-width:47px;padding:8px}}
+@media(pointer:fine){.touchpad{opacity:.75}}
+</style>
+</head>
+<body>
+<div id="app">
+<header><div><div class="sub">ALPINE SPORTS PRESENTS</div><div class="brand">ALPINE DESCENT <span style="font-size:11px;color:#8fc6e5">PROTOTYPE 0.2</span></div></div><button id="restartTop">↻ Restart</button></header>
+<div id="stage">
+<canvas id="game" aria-label="Downhill skiing game"></canvas>
+<div class="hud" id="hud"><div class="stat"><small>SPEED · KM/H</small><b id="speed">0</b></div><div class="stat"><small>DISTANCE · M</small><b id="distance">0</b></div><div class="stat"><small>TIME</small><b id="time">0:00</b></div><div class="stat"><small>TOP SPEED</small><b id="top">0</b></div></div>
+<button id="pause" class="hidden">Ⅱ Pause</button><div id="condition">BLUEBIRD · GROOMED</div>
+<div id="menu" class="overlay"><div class="panel"><div class="sub">THE MOUNTAIN IS CALLING</div><h1>FIND<br>YOUR LINE.</h1><p>Carve through an endless alpine descent. Watch your speed, find clean lines, and stay upright.</p><p><b>WASD</b> steer · <b>W</b> tuck · <b>S</b> brake · <b>← →</b> lean · <b>Space</b> jump · <b>P</b> pause</p><button id="play" class="primary">START YOUR RUN →</button><p id="bestMenu">PERSONAL BEST: 0 m</p></div></div>
+<div id="crash" class="overlay hidden"><div class="panel"><div class="sub" style="color:#ffb58f">WIPEOUT</div><h1>THAT'S A WRAP.</h1><p id="result"></p><button id="again" class="primary">SKI AGAIN →</button><button id="home" style="width:100%;margin-top:8px">Return to resort</button></div></div>
+<div id="paused" class="overlay hidden"><div class="panel"><h1>PAUSED</h1><p>Catch your breath. The mountain will wait.</p><button id="resume" class="primary">RESUME SKIING</button><button id="end" style="width:100%;margin-top:8px">End run</button></div></div>
+</div>
+<div id="controls">
+<div class="pad touchpad"><button data-key="a" aria-label="Steer left">◀</button><button data-key="s" aria-label="Brake">▼</button><button data-key="d" aria-label="Steer right">▶</button></div>
+<div class="help"><b>Magic Keyboard:</b> A/D steer · W tuck · S brake<br>←/→ lean · Space jump · P pause<br><span id="touchhint">Touch controls also available</span></div>
+<div class="pad touchpad"><button data-key="w" aria-label="Tuck">▲</button><button data-key=" " aria-label="Jump">⤒</button></div>
+</div>
+</div>
+<script>
+(()=>{
+const $=id=>document.getElementById(id),canvas=$('game'),ctx=canvas.getContext('2d');
+let W=800,H=500,dpr=1,raf=0,last=0,active=false,paused=false,dead=false;
+let distance=0,speed=0,top=0,seconds=0,x=0,lean=0,jump=0,jumpVel=0,crashFlash=0,world=[],flakes=[],runSeed=1,condition='GROOMED',weather='BLUEBIRD',section=0;
+const keys=new Set();let best=Number(localStorage.getItem('alpineBest')||0);
+const rand=()=>{runSeed=(runSeed*1664525+1013904223)>>>0;return runSeed/4294967296};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function resize(){const r=canvas.getBoundingClientRect();dpr=Math.min(devicePixelRatio||1,2);W=r.width;H=r.height;canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);draw()}
+new ResizeObserver(resize).observe(canvas);
+function show(id,on){$(id).classList.toggle('hidden',!on)}
+function format(t){return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')}
+function hud(){$('speed').textContent=Math.round(speed);$('distance').textContent=Math.floor(distance);$('time').textContent=format(seconds);$('top').textContent=Math.round(top);$('condition').textContent=weather+' · '+condition}
+function addObjects(){world=[];for(let i=0;i<75;i++){world.push({z:120+i*30,side:rand()<.5?-1:1,off:.65+rand()*.65,type:rand(),seed:rand()})}}
+function start(){distance=0;speed=15;top=15;seconds=0;x=0;lean=0;jump=0;jumpVel=0;dead=false;paused=false;section=0;runSeed=(Math.random()*1e9)|0;weather=['BLUEBIRD','LIGHT SNOW','OVERCAST','SNOWFALL'][Math.floor(Math.random()*4)];condition='GROOMED';addObjects();active=true;show('menu',false);show('crash',false);show('paused',false);show('hud',true);show('pause',true);last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop)}
+function stop(){active=false;cancelAnimationFrame(raf)}
+function endRun(){stop();dead=true;show('pause',false);show('crash',true);$('result').textContent=`Distance: ${Math.floor(distance)} m · Top speed: ${Math.round(top)} km/h · Time: ${format(seconds)}. ${distance>=best?'New personal best!':'Keep pushing for a new record.'}`;if(distance>best){best=distance;localStorage.setItem('alpineBest',best)}$('bestMenu').textContent='PERSONAL BEST: '+Math.floor(best)+' m'}
+function pause(){if(!active||dead)return;paused=true;stop();show('paused',true)}
+function resume(){if(dead)return;paused=false;show('paused',false);last=performance.now();raf=requestAnimationFrame(loop)}
+function project(v,z){let p=clamp(1-z/1250,.025,1);return{x:W/2+v*W*.45*p,y:H*.33+H*.73*p,scale:p}}
+function mountain(){
+let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,weather==='BLUEBIRD'?'#6195bd':'#637e94');g.addColorStop(.5,'#d6e4eb');g.addColorStop(1,'#edf3f5');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+let sun=Math.sin(seconds*.012)*.5+.5;ctx.fillStyle='#fff4d2';ctx.globalAlpha=.65;ctx.beginPath();ctx.arc(W*.79,H*.13,Math.max(13,W*.025),0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
+for(let i=0;i<8;i++){let xx=i*W/6-W*.12,peak=H*(.12+(i*19%13)/100);ctx.fillStyle=i%2?'#718a9a':'#8299a7';ctx.beginPath();ctx.moveTo(xx-100,H*.4);ctx.lineTo(xx+65,peak);ctx.lineTo(xx+220,H*.42);ctx.fill();ctx.fillStyle='#f5f8f8';ctx.beginPath();ctx.moveTo(xx+65,peak);ctx.lineTo(xx+32,peak+H*.15);ctx.lineTo(xx+82,peak+H*.105);ctx.lineTo(xx+115,peak+H*.16);ctx.fill()}
+}
+function slope(){
+let g=ctx.createLinearGradient(0,H*.34,0,H);g.addColorStop(0,'#a9c4d2');g.addColorStop(.45,'#e9f0f3');g.addColorStop(1,'#d9e5eb');ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(W*.47,H*.34);ctx.lineTo(W*.53,H*.34);ctx.lineTo(W*1.35,H);ctx.lineTo(-W*.35,H);ctx.closePath();ctx.fill();
+ctx.strokeStyle='#ffffff88';ctx.lineWidth=2;
+for(let i=0;i<8;i++){let z=70+i*150-(distance%150);if(z<0)z+=1200;let p=project(0,z);ctx.beginPath();ctx.moveTo(p.x-W*p.scale*.49,p.y);ctx.lineTo(p.x+W*p.scale*.49,p.y);ctx.stroke()}
+}
+function tree(px,py,s,v){ctx.save();ctx.translate(px,py);ctx.scale(s,s);ctx.fillStyle='#594c3f';ctx.fillRect(-2,0,4,18);for(let i=0;i<3;i++){ctx.fillStyle=v>.5?'#21483f':'#315b4c';ctx.beginPath();ctx.moveTo(0,-65+i*19);ctx.lineTo(-23+i*5,-10+i*19);ctx.lineTo(23-i*5,-10+i*19);ctx.closePath();ctx.fill();ctx.fillStyle='#eaf2f3';ctx.beginPath();ctx.moveTo(0,-65+i*19);ctx.lineTo(-8,-42+i*19);ctx.lineTo(9,-42+i*19);ctx.fill()}ctx.restore()}
+function scenery(){
+world.sort((a,b)=>b.z-a.z);
+for(const o of world){let z=o.z-(distance*2.8%2250);if(z<0)z+=2250;let p=project(o.side*(.65+o.off),z);if(p.scale<.025)continue;
+if(o.type<.67)tree(p.x,p.y,p.scale*1.7,o.seed);else{ctx.fillStyle='#8599a5';ctx.beginPath();ctx.ellipse(p.x,p.y,p.scale*23,p.scale*13,0,0,7);ctx.fill();ctx.fillStyle='#f1f5f6';ctx.beginPath();ctx.ellipse(p.x-3*p.scale,p.y-5*p.scale,p.scale*15,p.scale*6,0,0,7);ctx.fill()}}
+}
+function skier(){
+let sx=W/2+x*W*.28,sy=H*.79-jump*H*.13;
+ctx.fillStyle='#243b4a44';ctx.beginPath();ctx.ellipse(sx, H*.8,26+jump*4,7,0,0,7);ctx.fill();
+ctx.save();ctx.translate(sx,sy);ctx.rotate(lean*.14);ctx.lineCap='round';
+ctx.strokeStyle='#263746';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(-8,5);ctx.lineTo(-19,29);ctx.moveTo(8,5);ctx.lineTo(19,29);ctx.stroke();
+ctx.fillStyle='#d34f3d';ctx.fillRect(-13,-13,26,25);ctx.fillStyle='#202e3b';ctx.beginPath();ctx.arc(0,-23,10,0,7);ctx.fill();ctx.fillStyle='#a9d7e8';ctx.fillRect(-7,-25,14,5);
+ctx.strokeStyle='#dceaf0';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-13,-8);ctx.lineTo(-25,23);ctx.moveTo(13,-8);ctx.lineTo(25,23);ctx.stroke();
+ctx.strokeStyle='#e8f0f4';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-27,31);ctx.lineTo(-3,34);ctx.moveTo(3,34);ctx.lineTo(27,31);ctx.stroke();ctx.restore();
+}
+function weatherDraw(dt){if(weather==='SNOWFALL'||weather==='LIGHT SNOW'){for(let i=0;i<(weather==='SNOWFALL'?5:2);i++)flakes.push({x:rand()*W,y:-4,v:40+rand()*80});}ctx.fillStyle='#ffffffb0';for(let f of flakes){f.y+=f.v*dt/1000;f.x-=f.v*dt/4000;ctx.fillRect(f.x,f.y,2,3)}flakes=flakes.filter(f=>f.y<H+5)}
+function draw(){ctx.clearRect(0,0,W,H);mountain();slope();scenery();skier();weatherDraw(16)}
+function loop(now){if(!active)return;let dt=Math.min(40,now-last);last=now;let t=dt/1000;seconds+=t;
+let steer=(keys.has('a')||keys.has('arrowleft')?-1:0)+(keys.has('d')||keys.has('arrowright')?1:0);
+let braking=keys.has('s'),tuck=keys.has('w');
+lean+=(steer-lean)*Math.min(1,t*5);x+=steer*t*(.85+speed/100);x=clamp(x,-1.35,1.35);
+let slopeForce=.9+(Math.sin(distance*.001)*.25);speed+=t*(tuck?4.8:2.4)*slopeForce;speed-=t*(braking?24:0);speed=clamp(speed,0,105);top=Math.max(top,speed);distance+=speed*t*.32;
+if(keys.has(' ')&&jump<=0&&speed>20){jump=1;jumpVel=4.2}
+if(jump>0){jump+=jumpVel*t;jumpVel-=9*t;if(jump<0){jump=0;jumpVel=0}}
+section=Math.floor(distance/320);condition=['GROOMED','POWDER','MOGULS','GROOMED','ICE'][section%5];
+if(Math.floor(distance/950)!==Math.floor((distance-speed*t*.32)/950)){weather=['BLUEBIRD','LIGHT SNOW','OVERCAST','SNOWFALL'][Math.floor(rand()*4)]}
+for(const o of world){let z=o.z-(distance*2.8%2250);if(z<0)z+=2250;if(z<95&&z>0&&o.type<.67&&Math.abs(x-o.side*(.65+o.off))<.28&&jump<.15){endRun();return}}
+if(Math.abs(x)>1.28&&speed>42&&jump<.1){endRun();return}
+hud();draw();raf=requestAnimationFrame(loop)}
+window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if([' ','arrowleft','arrowright','arrowup','arrowdown'].includes(k))e.preventDefault();keys.add(k);if(k==='p'){if(active)pause();else if(paused)resume()}});
+window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+window.addEventListener('blur',()=>{keys.clear();if(active)pause()});
+document.querySelectorAll('[data-key]').forEach(b=>{let k=b.dataset.key;const down=e=>{e.preventDefault();keys.add(k)};const up=e=>{e.preventDefault();keys.delete(k)};b.addEventListener('pointerdown',down);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('pointerleave',up)});
+$('play').onclick=start;$('again').onclick=start;$('restartTop').onclick=()=>{if(active||dead)start();else start()};$('pause').onclick=pause;$('resume').onclick=resume;$('end').onclick=endRun;$('home').onclick=()=>{show('crash',false);show('menu',true);show('hud',false);show('pause',false);active=false};$('bestMenu').textContent='PERSONAL BEST: '+Math.floor(best)+' m';
+resize();draw();
+})();
+</script>
+</body>
+</html>
