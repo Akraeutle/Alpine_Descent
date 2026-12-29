@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#10263b"><title>Alpine Descent — Alpine World Prototype</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0b1c2a;color:#f5f8fb;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}button{font:inherit;cursor:pointer;color:inherit}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;background:#0b1c2a}header{height:47px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:0 13px;background:#0b1d2b;border-bottom:1px solid #ffffff18;z-index:2}.brand{font-size:15px;font-weight:900;letter-spacing:.08em}.kicker{font-size:9px;letter-spacing:.2em;color:#91c8e7;font-weight:800}
+#view{position:relative;flex:1;min-height:0;overflow:hidden;background:#a7c4d6}canvas{width:100%;height:100%;display:block;touch-action:none}
+#hud{position:absolute;inset:10px 10px auto;display:flex;gap:6px;pointer-events:none}.stat{background:#0b2036ce;border:1px solid #ffffff35;border-radius:8px;padding:6px 9px;min-width:60px;backdrop-filter:blur(6px)}.stat small{display:block;font-size:9px;letter-spacing:.1em;color:#bad0df}.stat b{font-size:18px;font-variant-numeric:tabular-nums}
+#pause{margin-left:auto;pointer-events:auto;border:1px solid #ffffff50;background:#0b2036d9;border-radius:8px;padding:8px 12px;font-weight:800}
+#weather{position:absolute;left:11px;bottom:10px;background:#0b2036c9;padding:7px 10px;border-radius:8px;font-size:10px;letter-spacing:.1em;pointer-events:none}
+#toast{position:absolute;top:17%;left:50%;transform:translateX(-50%);font-size:clamp(16px,3vw,25px);font-weight:900;letter-spacing:.12em;text-shadow:0 2px 12px #17344b;opacity:0;pointer-events:none;white-space:nowrap}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;padding:16px;background:linear-gradient(100deg,#071a2bcc,#0a243555)}.hidden{display:none!important}.panel{width:min(455px,100%);padding:clamp(18px,4vw,29px);border-radius:16px;background:#102a40ed;border:1px solid #ffffff38;box-shadow:0 20px 65px #0008;text-align:center;backdrop-filter:blur(10px)}.panel h1{font-size:clamp(37px,8vw,64px);line-height:.9;letter-spacing:-.06em;margin:12px 0}.panel p{color:#c5d6e1;font-size:13px;line-height:1.5}.panel button{width:100%;padding:13px;border-radius:10px;border:1px solid #ffffff3a;background:#ffffff12;font-weight:800;margin-top:8px}.panel button.primary{background:#e3f2fb;color:#102a40;border-color:#e3f2fb}
+#bottom{height:65px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;background:#0b1d2b;border-top:1px solid #ffffff18}.pad{display:flex;gap:6px}.pad button{width:47px;height:46px;border-radius:11px;border:1px solid #ffffff3b;background:#19364d;font-size:18px;font-weight:900;touch-action:none;user-select:none;-webkit-user-select:none}.help{text-align:center;font-size:10px;color:#a9c1d0;line-height:1.45}
+@media(orientation:portrait){header{height:41px}.brand{font-size:13px}#bottom{height:63px;padding:4px 6px}.pad button{width:40px;height:43px}.help{font-size:9px;max-width:120px}.stat{padding:5px 6px;min-width:51px}.stat b{font-size:15px}#hud{inset:6px;gap:4px}}
+</style></head><body><div id="app">
+<header><div><div class="kicker">A MOUNTAIN PLAYGROUND</div><div class="brand">ALPINE DESCENT <span class="kicker"> · 0.4 / ALPINE WORLD</span></div></div><div class="kicker">FREE RIDE · ENDLESS RUN</div></header>
+<div id="view"><canvas id="game" aria-label="Three-dimensional downhill skiing game"></canvas>
+<div id="hud" class="hidden"><div class="stat"><small>SPEED · KM/H</small><b id="speed">0</b></div><div class="stat"><small>DISTANCE · M</small><b id="distance">0</b></div><div class="stat"><small>TIME</small><b id="time">0:00</b></div><div class="stat"><small>TOP SPEED</small><b id="top">0</b></div><button id="pause">Ⅱ</button></div><div id="weather">ALPINE RIDGE · BLUEBIRD</div><div id="toast"></div>
+<div id="menu" class="overlay"><div class="panel"><div class="kicker">DROP IN · FIND YOUR LINE</div><h1>THE MOUNTAIN<br>IS YOURS.</h1><p>A wide-open alpine descent. Pick a line through the trees, feel the terrain roll beneath your skis, and keep your speed under control.</p><p><b>A / D</b> steer · <b>W</b> tuck · <b>S</b> brake · <b>← / →</b> lean · <b>SPACE</b> jump · <b>P</b> pause</p><button id="play" class="primary">DROP IN →</button><p id="recordMenu">PERSONAL BEST · 0 M</p></div></div>
+<div id="crash" class="overlay hidden"><div class="panel"><div class="kicker" style="color:#ffc49f">RUN ENDED</div><h1>WIPEOUT.</h1><p id="result"></p><button id="again" class="primary">RUN IT BACK →</button><button id="home">RETURN TO THE LODGE</button></div></div>
+<div id="paused" class="overlay hidden"><div class="panel"><div class="kicker">TAKE A MOMENT</div><h1>PAUSED</h1><p>The mountain isn't going anywhere.</p><button id="resume" class="primary">BACK TO THE RUN</button><button id="end">END RUN</button></div></div></div>
+<div id="bottom"><div class="pad"><button data-key="a" aria-label="Steer left">◀</button><button data-key="s" aria-label="Brake">▼</button><button data-key="d" aria-label="Steer right">▶</button></div><div class="help"><b>MAGIC KEYBOARD</b><br>A left · D right · W tuck · S brake · Space jump · P pause<br><span style="color:#7598ae">Touch controls also available</span></div><div class="pad"><button data-key="w" aria-label="Tuck">▲</button><button data-key=" " aria-label="Jump">⤒</button></div></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+(()=>{
+const $=id=>document.getElementById(id),canvas=$('game'),keys=new Set();let renderer,scene,camera,clock,player,snow,rocks=[],gates=[],active=false,dead=false,paused=false,raf=0,dist=0,speed=14,top=0,elapsed=0,px=0,lean=0,jump=0,jumpV=0,weather=0,day=0,toast=0,best=+(localStorage.getItem('alpineBest3D')||0);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rand=(a,b)=>a+Math.random()*(b-a),mat=(c,r=1)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const height=(x,z)=>{
+ const fall=112-z*.105;
+ const broad=Math.sin(z*.0047+Math.sin(x*.018))*3.1+Math.sin(z*.010+x*.022)*1.25;
+ const shoulders=-Math.pow(Math.abs(x)/38,2)*2.8;
+ const rolls=Math.sin(z*.034+x*.055)*.48+Math.sin(z*.071-x*.038)*.22;
+ const bowls=Math.exp(-Math.pow((x-13)/10,2))*Math.sin(z*.013)*1.5;
+ return fall+broad+shoulders+rolls+bowls;
+};
+function resize(){if(!renderer)return;let r=$('view').getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.fov=r.width<r.height?76:65;camera.updateProjectionMatrix()}
+function init(){renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.75));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;scene=new THREE.Scene();scene.background=new THREE.Color(0xb8cbd6);scene.fog=new THREE.FogExp2(0xcbd8df,.00225);camera=new THREE.PerspectiveCamera(65,1,.1,1800);clock=new THREE.Clock();scene.add(new THREE.HemisphereLight(0xeaf4fb,0x56636a,1.75));let sun=new THREE.DirectionalLight(0xfff4e5,2.65);sun.position.set(-100,180,-80);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-90;sun.shadow.camera.right=90;sun.shadow.camera.top=90;sun.shadow.camera.bottom=-90;sun.shadow.bias=-0.00018;scene.add(sun);let fill=new THREE.DirectionalLight(0x9fc8e7,.65);fill.position.set(90,60,120);scene.add(fill);terrain();mountains();forest();skier();snowfall();resize();new ResizeObserver(resize).observe($('view'));window.addEventListener('resize',resize)}
+function terrain(){let width=220,depth=2050,cols=150,rows=420,v=[],c=[],idx=[];for(let iz=0;iz<=rows;iz++){let z=-100+depth*iz/rows;for(let ix=0;ix<=cols;ix++){let x=-width/2+width*ix/cols,y=height(x,z),s=.94+Math.sin(x*.13+z*.022)*.025;v.push(x,y,z);c.push(.91*s,.95*s,.98*s)}}for(let iz=0;iz<rows;iz++)for(let ix=0;ix<cols;ix++){let a=iz*(cols+1)+ix,b=a+cols+1;idx.push(a,b,a+1,b,b+1,a+1)}let g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));g.setIndex(idx);g.computeVertexNormals();let mesh=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96}));mesh.receiveShadow=true;scene.add(mesh)}
+function ridge(side,offset,seed,baseY,peakY,material,snowMaterial){
+ const group=new THREE.Group(); const width=155, length=1250, seg=34;
+ const positions=[],indices=[],colors=[];
+ for(let j=0;j<=seg;j++){
+  const z=250+j/seg*length;
+  const center=side*(128+offset+Math.sin(z*.004+seed)*13);
+  const ridgeLine=baseY+Math.sin(z*.008+seed)*13+Math.sin(z*.019+seed*2)*7;
+  const peak=ridgeLine+peakY*(.72+.28*Math.sin(z*.006+seed*1.7));
+  for(let i=0;i<=8;i++){
+   const t=i/8, x=center+side*(t-.5)*width;
+   const y=ridgeLine+Math.sin(t*Math.PI)*Math.max(0,peak-ridgeLine)+Math.sin(t*8+z*.01)*2.5;
+   positions.push(x,y,z);
+   const snowline=baseY+peakY*.68;
+   const snow=t>.2&&t<.8&&y>snowline;
+   const shade=.78+Math.sin(t*12+z*.03)*.08;
+   colors.push(snow?.88:shade*.34,snow?.92:shade*.43,snow?.96:shade*.5);
+  }
+ }
+ for(let j=0;j<seg;j++)for(let i=0;i<8;i++){let a=j*9+i,b=a+9;indices.push(a,b,a+1,b,b+1,a+1)}
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setIndex(indices);geo.computeVertexNormals();
+ const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,flatShading:true,side:THREE.DoubleSide}));group.add(mesh);scene.add(group);
+}
+function mountains(){
+ // Near ridges frame the ski corridor; distant ranges fade into the same atmosphere.
+ ridge(-1,0,1,63,118,0x526b7a,0xeaf1f3);
+ ridge(1,0,2,63,128,0x526b7a,0xeaf1f3);
+ ridge(-1,95,4,90,185,0x526b7a,0xeaf1f3);
+ ridge(1,105,7,90,195,0x526b7a,0xeaf1f3);
+ ridge(-1,220,9,120,245,0x526b7a,0xeaf1f3);
+ ridge(1,230,11,120,260,0x526b7a,0xeaf1f3);
+}
+function tree(x,z,s){
+ const g=new THREE.Group();g.position.set(x,height(x,z),z);g.scale.setScalar(s);
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.13,.24,2.4,7),mat(0x51463c));trunk.position.y=1.15;trunk.castShadow=true;g.add(trunk);
+ const greens=[0x193a35,0x21483f,0x2b5147];
+ for(let j=0;j<5;j++){
+  const h=2.15-j*.25,rad=1.12-j*.14;
+  const bough=new THREE.Mesh(new THREE.ConeGeometry(rad,h,9,2),mat(greens[j%3],.98));
+  bough.position.y=1.75+j*.38;bough.rotation.y=(j%2)*.25;bough.castShadow=true;g.add(bough);
+  if(j===0||j===2||j===4){
+   const snowcap=new THREE.Mesh(new THREE.ConeGeometry(rad*.73,h*.72,9,1),mat(0xe5edf0,.92));
+   snowcap.position.y=2.02+j*.38;snowcap.castShadow=true;g.add(snowcap);
+  }
+ }
+ scene.add(g);
+}
+function forest(){for(let z=15;z<1750;z+=rand(12,25))for(let side of [-1,1])tree(side*rand(12,33)+rand(-2,2),z+rand(-5,5),rand(.75,1.5));for(let z=65;z<1680;z+=rand(42,67)){let x=rand(-7.5,7.5);if(Math.random()<.65){let m=new THREE.Mesh(new THREE.DodecahedronGeometry(rand(.65,1.3)),mat(0x8999a3));m.position.set(x,height(x,z)+.45,z);m.scale.set(1,.65,1.15);m.castShadow=true;scene.add(m);rocks.push({x,z})}if(Math.random()<.35){let group=new THREE.Group();for(let s of [-1,1]){let pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,2.2,7),mat(s<0?0xd65a42:0x3182ac));pole.position.set(x+s*2.3,1.1,0);group.add(pole);let flag=new THREE.Mesh(new THREE.BoxGeometry(.65,.38,.05),mat(s<0?0xd65a42:0x3182ac));flag.position.set(x+s*2.3,1.9,0);group.add(flag)}group.position.set(0,height(x,z),z);scene.add(group);gates.push({x,z})}}}
+function skier(){player=new THREE.Group();scene.add(player);let jacket=mat(0xd34e3d),pants=mat(0x253748),helmet=mat(0x182a38);let torso=new THREE.Mesh(new THREE.CylinderGeometry(.31,.4,1.05,10),jacket);torso.position.y=1.38;torso.castShadow=true;player.add(torso);let head=new THREE.Mesh(new THREE.SphereGeometry(.27,12,10),helmet);head.position.y=2.02;player.add(head);let goggles=new THREE.Mesh(new THREE.BoxGeometry(.37,.1,.12),mat(0x8ac9df,.35));goggles.position.set(0,2.04,.23);player.add(goggles);let hip=new THREE.Mesh(new THREE.BoxGeometry(.62,.28,.36),pants);hip.position.y=.83;player.add(hip);for(let s of [-1,1]){let leg=new THREE.Mesh(new THREE.CylinderGeometry(.1,.13,.7,8),pants);leg.position.set(s*.2,.42,0);player.add(leg);let arm=new THREE.Mesh(new THREE.CylinderGeometry(.08,.1,.8,8),jacket);arm.position.set(s*.48,1.3,.12);arm.rotation.z=s*.45;player.add(arm);let pole=new THREE.Mesh(new THREE.CylinderGeometry(.018,.025,1.1,6),mat(0x394b56));pole.position.set(s*.68,.52,.42);pole.rotation.x=-.2;player.add(pole);let ski=new THREE.Mesh(new THREE.BoxGeometry(.15,.08,2.2),mat(0x202f3d));ski.position.set(s*.22,.08,.42);player.add(ski)}let pack=new THREE.Mesh(new THREE.BoxGeometry(.48,.55,.2),mat(0x344b5b));pack.position.set(0,1.36,-.28);player.add(pack)}
+function snowfall(){let n=850,p=new Float32Array(n*3);for(let i=0;i<n;i++){p[i*3]=rand(-65,65);p[i*3+1]=rand(0,60);p[i*3+2]=rand(-20,100)}let g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));snow=new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:.17,transparent:true,opacity:.8}));scene.add(snow)}
+function show(id,v){$(id).classList.toggle('hidden',!v)}function say(t){$('toast').textContent=t;$('toast').style.opacity=1;toast=1.2}
+function hud(){$('speed').textContent=Math.round(speed*3.6);$('distance').textContent=Math.floor(dist);$('time').textContent=Math.floor(elapsed/60)+':'+String(Math.floor(elapsed%60)).padStart(2,'0');$('top').textContent=Math.round(top*3.6)}
+function updateCamera(dt){let y=height(px,dist)+jump;camera.position.lerp(new THREE.Vector3(px*.5,y+5.4,dist-13.5),1-Math.pow(.001,dt));camera.rotation.z=THREE.MathUtils.damp(camera.rotation.z,-lean*.025,3,dt);camera.lookAt(new THREE.Vector3(px*.38,y+1.8,dist+30));camera.fov=THREE.MathUtils.damp(camera.fov,63+Math.max(0,speed-20)*.18,2,dt);camera.updateProjectionMatrix()}
+function atmosphere(dt){day+=dt*.012;let l=.5+.5*Math.sin(day),col=new THREE.Color().setHSL(.56,.22,.72+l*.08);scene.fog.color.copy(col);scene.background.copy(col);snow.visible=weather===1;if(weather===1){let p=snow.geometry.attributes.position;for(let i=0;i<p.count;i++){p.array[i*3+1]-=dt*8;if(p.array[i*3+1]<0){p.array[i*3+1]=60;p.array[i*3]=rand(-65,65)}}p.needsUpdate=true}}
+function reset(){dist=0;speed=14;top=14;elapsed=0;px=0;lean=0;jump=0;jumpV=0;weather=Math.random()<.3?1:0;day=rand(0,6);player.position.set(0,height(0,0),0);active=true;dead=false;paused=false;clock.start();show('menu',false);show('crash',false);show('paused',false);show('hud',true);say('FIND YOUR LINE');$('weather').textContent=weather?'SNOWFALL · HIGH ALPINE':'BLUEBIRD · HIGH ALPINE';raf=requestAnimationFrame(loop)}
+function finish(){active=false;dead=true;cancelAnimationFrame(raf);show('pause',false);show('crash',true);if(dist>best){best=dist;localStorage.setItem('alpineBest3D',best);$('recordMenu').textContent='PERSONAL BEST · '+Math.floor(best)+' M'}$('result').textContent=`${Math.floor(dist)} metres descended · Top speed ${Math.round(top*3.6)} km/h · ${Math.floor(elapsed)} seconds.`}
+function pause(){if(!active)return;active=false;paused=true;cancelAnimationFrame(raf);show('paused',true)}function resume(){if(dead)return;active=true;paused=false;show('paused',false);clock.start();raf=requestAnimationFrame(loop)}
+function loop(){if(!active)return;let dt=Math.min(clock.getDelta(),.035);elapsed+=dt;let steer=(keys.has('a')||keys.has('arrowleft')?1:0)+(keys.has('d')||keys.has('arrowright')?-1:0),brake=keys.has('s'),tuck=keys.has('w');lean=THREE.MathUtils.damp(lean,steer,5,dt);speed+=dt*(1.9+Math.sin(dist*.006)*.55);speed-=dt*(brake?13:0);if(tuck)speed+=dt*1.5;speed-=speed*dt*.012;speed=clamp(speed,0,34);top=Math.max(top,speed);px=clamp(px+steer*dt*(1.8+speed*.12),-12,12);dist+=speed*dt;if(keys.has(' ')&&jump<.05&&speed>9){jumpV=7.8;jump=.08;say('AIRBORNE')}if(jump>0){jump+=jumpV*dt;jumpV-=19*dt;if(jump<0){jump=0;jumpV=0}}player.position.set(px,height(px,dist)+jump,dist);player.rotation.z=THREE.MathUtils.damp(player.rotation.z,-lean*.2,5,dt);player.rotation.x=THREE.MathUtils.damp(player.rotation.x,brake?.10:(tuck?-.2:0),3,dt);for(let o of rocks)if(Math.abs(o.z-dist)<1.7&&Math.abs(o.x-px)<1.35&&jump<.55){finish();return}updateCamera(dt);atmosphere(dt);hud();if(toast>0){toast-=dt;if(toast<=0)$('toast').style.opacity=0}renderer.render(scene,camera);raf=requestAnimationFrame(loop)}
+function ui(){$('play').onclick=reset;$('again').onclick=reset;$('pause').onclick=pause;$('resume').onclick=resume;$('end').onclick=finish;$('home').onclick=()=>{show('crash',false);show('menu',true);show('hud',false)};$('recordMenu').textContent='PERSONAL BEST · '+Math.floor(best)+' M';window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if([' ','arrowleft','arrowright','arrowup','arrowdown'].includes(k))e.preventDefault();keys.add(k);if(k==='p'){if(active)pause();else if(paused)resume()}});window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>{keys.clear();if(active)pause()});document.querySelectorAll('[data-key]').forEach(b=>{let k=b.dataset.key,down=e=>{e.preventDefault();keys.add(k)},up=e=>{e.preventDefault();keys.delete(k)};b.addEventListener('pointerdown',down);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('pointerleave',up)})}
+try{init();ui();renderer.render(scene,camera)}catch(e){$('menu').innerHTML='<div class="panel"><h1>3D SETUP ERROR</h1><p>WebGL could not start. Try current Safari or Chrome and reload.</p><p>'+String(e).replace(/[<>&]/g,'')+'</p></div>'}
+})();
+</script></body></html>
